@@ -16,9 +16,13 @@ export default function App() {
     const tokenResponse = await fetch("/token");
     const data = await tokenResponse.json();
     const EPHEMERAL_KEY = data.value;
+    if (!tokenResponse.ok || !EPHEMERAL_KEY) {
+      throw new Error("Could not get a session token");
+    }
 
     // Create a peer connection
     const pc = new RTCPeerConnection();
+    peerConnection.current = pc;
 
     // Set up to play remote audio from the model
     audioElement.current = document.createElement("audio");
@@ -50,11 +54,12 @@ export default function App() {
       },
     });
 
+    if (!sdpResponse.ok) {
+      throw new Error("Could not connect to the realtime session");
+    }
     const sdp = await sdpResponse.text();
     const answer = { type: "answer", sdp };
     await pc.setRemoteDescription(answer);
-
-    peerConnection.current = pc;
   }
 
   // Stop current session, clean up peer connection and data channel
@@ -63,7 +68,7 @@ export default function App() {
       dataChannel.close();
     }
 
-    peerConnection.current.getSenders().forEach((sender) => {
+    peerConnection.current?.getSenders().forEach((sender) => {
       if (sender.track) {
         sender.track.stop();
       }

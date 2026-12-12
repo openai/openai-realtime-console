@@ -2,18 +2,29 @@ import { useState } from "react";
 import { CloudLightning, CloudOff, MessageSquare } from "react-feather";
 import Button from "./Button";
 
-function SessionStopped({ startSession }) {
-  const [isActivating, setIsActivating] = useState(false);
+function SessionStopped({ startSession, stopSession }) {
+  const [status, setStatus] = useState("idle");
+  const isActivating = status === "starting";
 
-  function handleStartSession() {
+  async function handleStartSession() {
     if (isActivating) return;
 
-    setIsActivating(true);
-    startSession();
+    setStatus("starting");
+    try {
+      await startSession();
+    } catch {
+      stopSession();
+      setStatus("failed");
+    }
   }
 
   return (
-    <div className="flex items-center justify-center w-full h-full">
+    <div className="flex flex-col items-center justify-center gap-2 w-full h-full">
+      {status === "failed" && (
+        <p role="alert" className="text-sm text-red-700">
+          Could not start the session. Please try again.
+        </p>
+      )}
       <Button
         onClick={handleStartSession}
         className={isActivating ? "bg-gray-600" : "bg-red-600"}
@@ -83,7 +94,7 @@ export default function SessionControls({
           serverEvents={serverEvents}
         />
       ) : (
-        <SessionStopped startSession={startSession} />
+        <SessionStopped startSession={startSession} stopSession={stopSession} />
       )}
     </div>
   );
