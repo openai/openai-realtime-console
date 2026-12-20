@@ -4,6 +4,11 @@ This is an example application showing how to use the [OpenAI Realtime API](http
 
 ## Installation and usage
 
+> [!WARNING]
+> The [shutdown date](https://developers.openai.com/api/docs/deprecations) for this demo's `gpt-realtime` model is January 20, 2027. The listed replacement is `gpt-realtime-2.1`.
+>
+> Choose the model in `sessionConfig` in [server.js](server.js), then restart the server. The browser uses the model from the [session token](https://developers.openai.com/api/docs/guides/voice-webrtc#connecting-using-an-ephemeral-token). Before switching users, check pricing and complete one spoken turn with the intended project and API key.
+
 Before you begin, you'll need an OpenAI API key - [create one in the dashboard here](https://platform.openai.com/settings/api-keys). Create a `.env` file from the example file and set your API key in there:
 
 ```bash
