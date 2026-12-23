@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const functionDescription = `
 Call this function when a user asks for a color palette.
@@ -38,8 +38,27 @@ const sessionUpdate = {
   },
 };
 
+function readPalette(output) {
+  if (output.status && output.status !== "completed") return null;
+
+  let args;
+  try {
+    args = JSON.parse(output.arguments);
+  } catch {
+    return null;
+  }
+  if (
+    typeof args?.theme !== "string" ||
+    !Array.isArray(args.colors) ||
+    !args.colors.every((color) => typeof color === "string")
+  ) {
+    return null;
+  }
+  return { output, theme: args.theme, colors: args.colors };
+}
+
 function FunctionCallOutput({ functionCallOutput }) {
-  const { theme, colors } = JSON.parse(functionCallOutput.arguments);
+  const { output, theme, colors } = functionCallOutput;
 
   const colorBoxes = colors.map((color) => (
     <div
@@ -58,7 +77,7 @@ function FunctionCallOutput({ functionCallOutput }) {
       <p>Theme: {theme}</p>
       {colorBoxes}
       <pre className="text-xs bg-gray-100 rounded-md p-2 overflow-x-auto">
-        {JSON.stringify(functionCallOutput, null, 2)}
+        {JSON.stringify(output, null, 2)}
       </pre>
     </div>
   );
@@ -71,9 +90,10 @@ export default function ToolPanel({
 }) {
   const [functionAdded, setFunctionAdded] = useState(false);
   const [functionCallOutput, setFunctionCallOutput] = useState(null);
+  const feedbackTimers = useRef(new Set());
 
   useEffect(() => {
-    if (!events || events.length === 0) return;
+    if (!isSessionActive || !events || events.length === 0) return;
 
     const firstEvent = events[events.length - 1];
     if (!functionAdded && firstEvent.type === "session.created") {
@@ -84,6 +104,7 @@ export default function ToolPanel({
     const mostRecentEvent = events[0];
     if (
       mostRecentEvent.type === "response.done" &&
+      mostRecentEvent.response.status === "completed" &&
       mostRecentEvent.response.output
     ) {
       mostRecentEvent.response.output.forEach((output) => {
@@ -91,8 +112,11 @@ export default function ToolPanel({
           output.type === "function_call" &&
           output.name === "display_color_palette"
         ) {
-          setFunctionCallOutput(output);
-          setTimeout(() => {
+          const palette = readPalette(output);
+          if (!palette) return;
+          setFunctionCallOutput(palette);
+          const timer = setTimeout(() => {
+            feedbackTimers.current.delete(timer);
             sendClientEvent({
               type: "response.create",
               response: {
@@ -103,16 +127,24 @@ export default function ToolPanel({
               },
             });
           }, 500);
+          feedbackTimers.current.add(timer);
         }
       });
     }
-  }, [events]);
+  }, [events, isSessionActive]);
 
   useEffect(() => {
     if (!isSessionActive) {
       setFunctionAdded(false);
       setFunctionCallOutput(null);
     }
+
+    // An unrelated event should not cancel feedback for a completed palette.
+    const timers = feedbackTimers.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
   }, [isSessionActive]);
 
   return (
