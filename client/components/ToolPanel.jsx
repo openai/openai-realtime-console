@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const functionDescription = `
 Call this function when a user asks for a color palette.
@@ -90,9 +90,10 @@ export default function ToolPanel({
 }) {
   const [functionAdded, setFunctionAdded] = useState(false);
   const [functionCallOutput, setFunctionCallOutput] = useState(null);
+  const feedbackTimers = useRef(new Set());
 
   useEffect(() => {
-    if (!events || events.length === 0) return;
+    if (!isSessionActive || !events || events.length === 0) return;
 
     const firstEvent = events[events.length - 1];
     if (!functionAdded && firstEvent.type === "session.created") {
@@ -114,7 +115,8 @@ export default function ToolPanel({
           const palette = readPalette(output);
           if (!palette) return;
           setFunctionCallOutput(palette);
-          setTimeout(() => {
+          const timer = setTimeout(() => {
+            feedbackTimers.current.delete(timer);
             sendClientEvent({
               type: "response.create",
               response: {
@@ -125,16 +127,24 @@ export default function ToolPanel({
               },
             });
           }, 500);
+          feedbackTimers.current.add(timer);
         }
       });
     }
-  }, [events]);
+  }, [events, isSessionActive]);
 
   useEffect(() => {
     if (!isSessionActive) {
       setFunctionAdded(false);
       setFunctionCallOutput(null);
     }
+
+    // An unrelated event should not cancel feedback for a completed palette.
+    const timers = feedbackTimers.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
   }, [isSessionActive]);
 
   return (

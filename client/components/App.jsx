@@ -80,7 +80,7 @@ export default function App() {
 
   // Send a message to the model
   function sendClientEvent(message) {
-    if (dataChannel) {
+    if (dataChannel?.readyState === "open") {
       const timestamp = new Date().toLocaleTimeString();
       message.event_id = message.event_id || crypto.randomUUID();
 
@@ -94,7 +94,7 @@ export default function App() {
       setEvents((prev) => [message, ...prev]);
     } else {
       console.error(
-        "Failed to send message - no data channel available",
+        "Failed to send message - no open data channel available",
         message,
       );
     }
