@@ -16,9 +16,13 @@ export default function App() {
     const tokenResponse = await fetch("/token");
     const data = await tokenResponse.json();
     const EPHEMERAL_KEY = data.value;
+    if (!tokenResponse.ok || !EPHEMERAL_KEY) {
+      throw new Error("Could not get a session token");
+    }
 
     // Create a peer connection
     const pc = new RTCPeerConnection();
+    peerConnection.current = pc;
 
     // Set up to play remote audio from the model
     audioElement.current = document.createElement("audio");
@@ -50,11 +54,36 @@ export default function App() {
       },
     });
 
+    if (!sdpResponse.ok) {
+      throw new Error("Could not connect to the realtime session");
+    }
     const sdp = await sdpResponse.text();
     const answer = { type: "answer", sdp };
     await pc.setRemoteDescription(answer);
 
-    peerConnection.current = pc;
+    // SDP negotiation can finish before the data channel is usable.
+    await new Promise((resolve, reject) => {
+      function checkConnection() {
+        if (pc.connectionState === "failed" || dc.readyState === "closed") {
+          reject(new Error("Could not open the realtime data channel"));
+        } else if (dc.readyState === "open") {
+          resolve();
+        } else {
+          return;
+        }
+
+        pc.removeEventListener("connectionstatechange", checkConnection);
+        dc.removeEventListener("open", checkConnection);
+        dc.removeEventListener("close", checkConnection);
+      }
+
+      pc.addEventListener("connectionstatechange", checkConnection);
+      dc.addEventListener("open", checkConnection);
+      dc.addEventListener("close", checkConnection);
+      checkConnection();
+    });
+    setIsSessionActive(true);
+    setEvents([]);
   }
 
   // Stop current session, clean up peer connection and data channel
@@ -63,7 +92,7 @@ export default function App() {
       dataChannel.close();
     }
 
-    peerConnection.current.getSenders().forEach((sender) => {
+    peerConnection.current?.getSenders().forEach((sender) => {
       if (sender.track) {
         sender.track.stop();
       }
@@ -120,7 +149,6 @@ export default function App() {
     sendClientEvent({ type: "response.create" });
   }
 
-  // Attach event listeners to the data channel when a new one is created
   useEffect(() => {
     if (dataChannel) {
       // Append new server events to the list
@@ -131,12 +159,6 @@ export default function App() {
         }
 
         setEvents((prev) => [event, ...prev]);
-      });
-
-      // Set session active when the data channel is opened
-      dataChannel.addEventListener("open", () => {
-        setIsSessionActive(true);
-        setEvents([]);
       });
     }
   }, [dataChannel]);
