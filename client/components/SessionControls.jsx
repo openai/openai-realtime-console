@@ -37,6 +37,8 @@ function SessionActive({ stopSession, sendTextMessage }) {
     <div className="flex items-center justify-center w-full h-full gap-4">
       <input
         onKeyDown={(e) => {
+          // Some IMEs clear isComposing before the Enter that commits a candidate.
+          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
           if (e.key === "Enter" && message.trim()) {
             handleSendClientEvent();
           }
