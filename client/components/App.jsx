@@ -60,6 +60,30 @@ export default function App() {
     const sdp = await sdpResponse.text();
     const answer = { type: "answer", sdp };
     await pc.setRemoteDescription(answer);
+
+    // SDP negotiation can finish before the data channel is usable.
+    await new Promise((resolve, reject) => {
+      function checkConnection() {
+        if (pc.connectionState === "failed" || dc.readyState === "closed") {
+          reject(new Error("Could not open the realtime data channel"));
+        } else if (dc.readyState === "open") {
+          resolve();
+        } else {
+          return;
+        }
+
+        pc.removeEventListener("connectionstatechange", checkConnection);
+        dc.removeEventListener("open", checkConnection);
+        dc.removeEventListener("close", checkConnection);
+      }
+
+      pc.addEventListener("connectionstatechange", checkConnection);
+      dc.addEventListener("open", checkConnection);
+      dc.addEventListener("close", checkConnection);
+      checkConnection();
+    });
+    setIsSessionActive(true);
+    setEvents([]);
   }
 
   // Stop current session, clean up peer connection and data channel
@@ -125,7 +149,6 @@ export default function App() {
     sendClientEvent({ type: "response.create" });
   }
 
-  // Attach event listeners to the data channel when a new one is created
   useEffect(() => {
     if (dataChannel) {
       // Append new server events to the list
@@ -136,12 +159,6 @@ export default function App() {
         }
 
         setEvents((prev) => [event, ...prev]);
-      });
-
-      // Set session active when the data channel is opened
-      dataChannel.addEventListener("open", () => {
-        setIsSessionActive(true);
-        setEvents([]);
       });
     }
   }, [dataChannel]);
