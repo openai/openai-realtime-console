@@ -8,20 +8,22 @@ function Event({ event, timestamp }) {
 
   return (
     <div className="flex flex-col gap-2 p-2 rounded-md bg-gray-50">
-      <div
-        className="flex items-center gap-2 cursor-pointer"
-        onClick={() => setIsExpanded(!isExpanded)}
+      <button
+        type="button"
+        className="flex items-center gap-2 cursor-pointer text-left"
+        aria-expanded={isExpanded}
+        onClick={() => setIsExpanded((expanded) => !expanded)}
       >
         {isClient ? (
           <ArrowDown className="text-blue-400" />
         ) : (
           <ArrowUp className="text-green-400" />
         )}
-        <div className="text-sm text-gray-500">
+        <span className="text-sm text-gray-500">
           {isClient ? "client:" : "server:"}
           &nbsp;{event.type} | {timestamp}
-        </div>
-      </div>
+        </span>
+      </button>
       <div
         className={`text-gray-500 bg-gray-200 p-2 rounded-md overflow-x-auto ${
           isExpanded ? "block" : "hidden"
