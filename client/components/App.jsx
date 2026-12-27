@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import logo from "/assets/openai-logomark.svg";
+import { sendEvent } from "../sendEvent";
 import EventLog from "./EventLog";
 import SessionControls from "./SessionControls";
 import ToolPanel from "./ToolPanel";
@@ -81,15 +82,7 @@ export default function App() {
   // Send a message to the model
   function sendClientEvent(message) {
     if (dataChannel) {
-      // The tool panel reuses its session update across connections.
-      const { timestamp, ...event } = message;
-      event.event_id = event.event_id || crypto.randomUUID();
-      dataChannel.send(JSON.stringify(event));
-
-      const logged = {
-        ...event,
-        timestamp: timestamp || new Date().toLocaleTimeString(),
-      };
+      const logged = sendEvent(dataChannel, message);
       setEvents((prev) => [logged, ...prev]);
     } else {
       console.error(
